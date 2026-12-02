@@ -2,11 +2,11 @@
 
 Aplicación web de una agencia de viajes donde las personas pueden explorar destinos y consultar alternativas de vuelos y hoteles para planificar su viaje.
 
-Proyecto de la actividad sumativa **"Integrando nuestro frontend con backend"** (Semana 5) de la asignatura **Desarrollo Frontend II (PFY2202)**, Duoc UC.
+Proyecto de la actividad formativa **"Garantizando la calidad en componentes frontend"** (Semana 7) de la asignatura **Desarrollo Frontend II (PFY2202)**, Duoc UC. Parte de la aplicación de la actividad sumativa anterior ("Integrando nuestro frontend con backend", Semana 5) y le agrega pruebas unitarias, de integración y end-to-end (E2E).
 
 - **Autora:** Francisca Valenzuela
-- **Repositorio:** https://github.com/Francisca-Valenzuela/viajes-francisca-valenzuela-pfy2202
-- **Aplicación publicada (GitHub Pages):** https://francisca-valenzuela.github.io/viajes-francisca-valenzuela-pfy2202/
+- **Repositorio:** https://github.com/Francisca-Valenzuela/pruebas-e2e-francisca-valenzuela-pfy2202
+- **Aplicación original publicada (Semana 5):** https://francisca-valenzuela.github.io/viajes-Francisca-Valenzuela-pfy2202/
 
 ## Funcionalidades
 
@@ -26,6 +26,11 @@ Proyecto de la actividad sumativa **"Integrando nuestro frontend con backend"** 
 | MSW (Mock Service Worker) | API REST y GraphQL mock dentro del navegador |
 | GraphQL | Lenguaje de consulta de vuelos y hoteles |
 | HTML, CSS y JavaScript | Estructura, estilos (grid, flexbox, media queries) y lógica |
+| Jest | Ejecución de pruebas unitarias y de integración, y reporte de cobertura |
+| React Testing Library | Pruebas de componentes, páginas y hooks desde la perspectiva del usuario |
+| MSW (`msw/node`) | Respuestas mock REST y GraphQL en las pruebas unitarias |
+| Cypress | Pruebas E2E en el navegador |
+| oxlint | Linting del código (consistencia y calidad) |
 
 ## Requisitos previos
 
@@ -58,6 +63,10 @@ No hace falta levantar ningún servidor adicional: las APIs mock se ejecutan en 
 | `npm run build` | Genera la versión de producción en `dist/` |
 | `npm run preview` | Sirve localmente la versión de producción |
 | `npm run lint` | Revisa el código con oxlint |
+| `npm test` | Ejecuta las pruebas unitarias y de integración (Jest) |
+| `npm run test:coverage` | Ejecuta las pruebas con reporte de cobertura |
+| `npm run cy:open` | Abre Cypress (modo interactivo) para las pruebas E2E |
+| `npm run cy:run` | Ejecuta las pruebas E2E en consola (modo headless) |
 
 ## Cómo usar y revisar la aplicación
 
@@ -137,6 +146,11 @@ Si el `destinoId` no existe, la respuesta incluye un error GraphQL (`El destino 
 │   ├── App.jsx                   Definición de rutas
 │   └── main.jsx                  Punto de entrada (inicia MSW y React)
 └── index.html
+├── cypress/
+│   ├── e2e/agencia-viajes.cy.js  Pruebas E2E
+│   └── support/                  Comando cy.abrirApp y configuración de soporte
+├── cypress.config.js             Configuración de Cypress
+├── jest.config.cjs               Configuración de Jest y umbrales de cobertura
 ```
 
 ### Decisiones de diseño
@@ -154,13 +168,59 @@ npm run deploy
 
 El comando compila el proyecto y publica la carpeta `dist/` en la rama `gh-pages`. Luego, en el repositorio de GitHub, ve a **Settings → Pages** y verifica que la fuente sea la rama `gh-pages` (carpeta `/ (root)`).
 
-## Pruebas unitarias
+## Pruebas automatizadas
 
-Herramientas: **Jest**, **React Testing Library** y **MSW** (`msw/node`) para simular el backend REST y GraphQL.
+### Pruebas unitarias y de integración (Jest + React Testing Library + MSW)
 
 ```bash
 npm test               # ejecuta las pruebas
-npm run test:coverage  # ejecuta las pruebas con reporte de cobertura
+npm run test:coverage  # ejecuta las pruebas con reporte de cobertura (también en coverage/index.html)
+```
+
+Se usa `--experimental-vm-modules` porque MSW 3 es solo ESM; el warning "ExperimentalWarning" es normal. MSW (`src/mocks/server.js`) responde todas las llamadas REST y GraphQL, incluidos los casos de error (404, 500 y errores GraphQL).
+
+| Carpeta | Tipo | Qué se prueba |
+|---|---|---|
+| `src/__tests__/utils` | Unitaria | Formato de precios y fechas |
+| `src/__tests__/services` | Unitaria | Servicios REST y GraphQL (éxito y errores) |
+| `src/__tests__/hooks` | Unitaria | Hook `useConsulta` |
+| `src/__tests__/components` | Unitaria | Componentes de presentación |
+| `src/__tests__/pages` | Integración | Páginas, datos mock y navegación entre sub-rutas |
+| `src/__tests__/App.test.jsx` | Integración | Rutas y flujo completo de la aplicación |
+
+**Cobertura obtenida:** 100% en Stmts, Branch, Funcs y Lines. La instrucción exige al menos 60% en Stmts, Funcs y Lines; `jest.config.cjs` fija un umbral de 90% y las pruebas fallan si no se cumple.
+`main.jsx` y `mocks/browser.js` se excluyen porque solo arrancan el Service Worker del navegador.
+
+### Pruebas E2E (Cypress)
+
+Las pruebas abren la aplicación real en Chrome y ejecutan acciones de usuario. Las APIs REST y GraphQL las simula MSW mediante su Service Worker, igual que en la aplicación normal. Se necesitan dos terminales en la raíz del proyecto:
+
+```bash
+# Terminal 1: servidor de desarrollo (déjalo corriendo)
+npm run dev
+
+# Terminal 2: Cypress
+npm run cy:open   # modo interactivo: E2E Testing > Chrome > agencia-viajes.cy.js
+npm run cy:run    # modo consola, sin interfaz
+```
+
+Cypress se conecta a `http://localhost:5173`; si Vite usa otro puerto, ajusta `baseUrl` en `cypress.config.js`.
+
+| N° | Flujo de usuario que se prueba |
+|---|---|
+| 1 | La portada muestra el título, la navegación y el pie de página |
+| 2 | Ir a Destinos y ver las 6 tarjetas cargadas desde la API REST |
+| 3 | Abrir el detalle de Cusco y ver su descripción y actividades |
+| 4 | Consultar los vuelos de París y ver la disponibilidad (GraphQL) |
+| 5 | Pasar de Vuelos a Hoteles de Tokio y volver a Vuelos |
+| 6 | Entrar a un destino inexistente, ver el error y volver a Destinos |
+| 7 | Entrar a una ruta desconocida, ver la página 404 y volver al inicio |
+
+Resultado: **7 de 7 pruebas E2E pasando** (`npm run cy:run`).
+
+### Linting
+
+`npm run lint` revisa el código con oxlint (configuración en `.oxlintrc.json`) y no reporta errores.
 ```
 
 Se usa `--experimental-vm-modules` porque MSW 3 es solo ESM; el warning "ExperimentalWarning" es normal.

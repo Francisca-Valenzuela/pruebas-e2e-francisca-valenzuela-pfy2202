@@ -24,3 +24,6 @@ dist-ssr
 *.sw?
 repomix-output*.xml
 coverage
+cypress/videos
+cypress/screenshots
+cypress/downloads
